@@ -1,0 +1,230 @@
+# Drafted by sonnet via draft_ontology.py, unreviewed.
+@prefix :     <http://example.org/himalaya#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+<http://example.org/himalaya> a owl:Ontology ;
+  rdfs:label "Himalayan Database ontology" ;
+  rdfs:comment "Describes the SQLite tables peaks, exped and members of the Himalayan Database. Join keys: exped.peakid = peaks.peakid; members.expid = exped.expid AND members.myear = exped.year (expid alone is not unique, see :expid); members.peakid = peaks.peakid. members has no unique person id: (expid, myear, membid) identifies one member row, and membid is NOT consistent across expeditions. Flags are INTEGER 0/1 (1 = true). Missing values are NULL; in many numeric columns 0 also means missing (age, mperhighpt, deathhgtm, injuryhgtm, smtdays)." .
+
+# ---------- Classes ----------
+:Peak a owl:Class ;
+  rdfs:comment "Table peaks. One row = one Himalayan peak (key peakid, e.g. 'ANN1' = Annapurna I, 'AMAD' = Ama Dablam)." .
+:Expedition a owl:Class ;
+  rdfs:comment "Table exped. One row = one expedition to one peak in one year/season (key expid + year, e.g. 'ANN260101' + '2026'; expid alone repeats every 100 years). Has up to four routes (route1..route4 with success1..success4, ascent1..ascent4)." .
+:Member a owl:Class ;
+  rdfs:comment "Table members. One row = one person on one expedition (key expid + myear + membid). The same person on several expeditions appears in several rows with different membid. Includes leaders, climbers, and hired staff." .
+:CodedValue a owl:Class ;
+  rdfs:comment "Superclass of named individuals that decode integer codes." .
+:Season a owl:Class ; rdfs:subClassOf :CodedValue ;
+  rdfs:comment "Code for exped.season, members.mseason, peaks.pseason." .
+:HostCountry a owl:Class ; rdfs:subClassOf :CodedValue ;
+  rdfs:comment "Code for exped.host (country whose side of the mountain was climbed)." .
+:PeakHost a owl:Class ; rdfs:subClassOf :CodedValue ;
+  rdfs:comment "Code for peaks.phost (country or countries hosting the peak)." .
+:ClimbStatus a owl:Class ; rdfs:subClassOf :CodedValue ;
+  rdfs:comment "Code for peaks.pstatus." .
+:TerminationReason a owl:Class ; rdfs:subClassOf :CodedValue ;
+  rdfs:comment "Code for exped.termreason (why the expedition ended)." .
+:CauseType a owl:Class ; rdfs:subClassOf :CodedValue ;
+  rdfs:comment "Code for members.deathtype and members.injurytype (same 0-12 scale)." .
+:Himal a owl:Class ; rdfs:subClassOf :CodedValue ;
+  rdfs:comment "Mountain range code for peaks.himal." .
+:Region a owl:Class ; rdfs:subClassOf :CodedValue ;
+  rdfs:comment "Larger region code for peaks.region." .
+:code a owl:DatatypeProperty ; rdfs:domain :CodedValue ; rdfs:range xsd:integer ;
+  rdfs:comment "The integer stored in the database column for this coded value." .
+
+# ---------- Peak properties ----------
+:peakid a owl:DatatypeProperty ; rdfs:domain :Peak ; rdfs:range xsd:string ;
+  rdfs:comment "peaks.peakid: primary key; also exped.peakid and members.peakid foreign keys." .
+:pkname a owl:DatatypeProperty ; rdfs:domain :Peak ; rdfs:range xsd:string ;
+  rdfs:comment "peaks.pkname: common peak name (e.g. 'Everest'); pkname2 is an alternate name. Use for name lookups, joined to exped via peakid." .
+:location a owl:DatatypeProperty ; rdfs:domain :Peak ; rdfs:range xsd:string ;
+  rdfs:comment "peaks.location: free-text location description." .
+:heightm a owl:DatatypeProperty ; rdfs:domain :Peak ; rdfs:range xsd:decimal ;
+  rdfs:comment "peaks.heightm: peak height in metres; heightf is height in feet. '8000er' = heightm >= 8000." .
+:himal a owl:DatatypeProperty ; rdfs:domain :Peak ; rdfs:range xsd:integer ;
+  rdfs:comment "peaks.himal: mountain range code, see :Himal individuals." .
+:region a owl:DatatypeProperty ; rdfs:domain :Peak ; rdfs:range xsd:integer ;
+  rdfs:comment "peaks.region: region code, see :Region individuals." .
+:open a owl:DatatypeProperty ; rdfs:domain :Peak ; rdfs:range xsd:boolean ;
+  rdfs:comment "peaks.open: 1 = peak is open for expeditions." .
+:unlisted a owl:DatatypeProperty ; rdfs:domain :Peak ; rdfs:range xsd:boolean ;
+  rdfs:comment "peaks.unlisted: 1 = peak not on official lists." .
+:trekking a owl:DatatypeProperty ; rdfs:domain :Peak ; rdfs:range xsd:boolean ;
+  rdfs:comment "peaks.trekking: 1 = designated trekking peak; trekyear = year designated." .
+:phost a owl:DatatypeProperty ; rdfs:domain :Peak ; rdfs:range xsd:integer ;
+  rdfs:comment "peaks.phost: host country code, see :PeakHost." .
+:pstatus a owl:DatatypeProperty ; rdfs:domain :Peak ; rdfs:range xsd:integer ;
+  rdfs:comment "peaks.pstatus: climbing status code, see :ClimbStatus (2 = climbed)." .
+:pyear a owl:DatatypeProperty ; rdfs:domain :Peak ; rdfs:range xsd:string ;
+  rdfs:comment "peaks.pyear: year of first ascent (TEXT). pseason first-ascent season code, pexpid first-ascent expedition id (matches exped.expid together with pyear = exped.year, since expid repeats every 100 years), psmtdate summit date as text like 'Mar 13', pcountry nations of first ascensionists, psummiters their names." .
+
+# ---------- Expedition properties ----------
+:expid a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:string ;
+  rdfs:comment "exped.expid: expedition id, format peakid + 2-digit year + season digit + sequence. Because the year has only 2 digits, the same expid repeats every 100 years (e.g. KANG10101 is both a 1910 and a 2010 expedition). Unique only together with exped.year: the key is (expid, year). Join members on members.expid = exped.expid AND members.myear = exped.year; filter members by myear as well as expid." .
+:expPeak a owl:ObjectProperty ; rdfs:domain :Expedition ; rdfs:range :Peak ;
+  rdfs:comment "exped.peakid references peaks.peakid." .
+:year a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:string ;
+  rdfs:comment "exped.year: expedition year stored as TEXT; cast for numeric comparison. members.myear is the same for members." .
+:season a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:integer ;
+  rdfs:comment "exped.season: season code, see :Season." .
+:host a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:integer ;
+  rdfs:comment "exped.host: host country code, see :HostCountry." .
+:nation a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:string ;
+  rdfs:comment "exped.nation: principal nationality of the team; leaders = leader names; sponsor = sponsor/team name; countries = other countries involved." .
+:route1 a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:string ;
+  rdfs:comment "exped.route1..route4: names of climbed routes; NULL if unused." .
+:success1 a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:boolean ;
+  rdfs:comment "exped.success1..success4: 1 = route 1..4 reached the summit. An expedition is successful if any of success1..4 = 1 (or termreason in 1,2,3 for broader definition). ascent1..4 gives ascent ordinal text like '1st'." .
+:claimed a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:boolean ;
+  rdfs:comment "exped.claimed: 1 = success claimed (unverified); disputed = 1 means the claim is disputed." .
+:bcdate a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:string ;
+  rdfs:comment "exped.bcdate: base camp arrival date (YYYY-MM-DD text); smtdate = summit date; termdate = termination date; smttime = summit time as hhmm text." .
+:smtdays a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:decimal ;
+  rdfs:comment "exped.smtdays: days from base camp to summit/high point; totdays = total expedition days." .
+:termreason a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:integer ;
+  rdfs:comment "exped.termreason: termination reason code, see :TerminationReason. Codes 1-3 are successes." .
+:highpoint a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:decimal ;
+  rdfs:comment "exped.highpoint: highest altitude (m) reached by the expedition." .
+:totmembers a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:decimal ;
+  rdfs:comment "exped.totmembers: number of members; smtmembers = members on summit; mdeaths = member deaths; tothired / smthired / hdeaths = hired personnel total, on summit, and deaths." .
+:camps a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:decimal ;
+  rdfs:comment "exped.camps: number of high camps above base camp; rope = amount of fixed rope; campsites = free-text camp details." .
+:o2used a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:boolean ;
+  rdfs:comment "exped.o2used: 1 = supplemental oxygen used. Related flags: o2none (not used), o2climb, o2descent, o2sleep, o2medical, o2taken (carried, not used), o2unkwn (unknown)." .
+:traverse a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:boolean ;
+  rdfs:comment "exped.traverse: 1 = traverse; ski = ski/snowboard descent; parapente = paraglider descent." .
+:nohired a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:boolean ;
+  rdfs:comment "exped.nohired: 1 = no hired personnel above base camp." .
+:comrte a owl:DatatypeProperty ; rdfs:domain :Expedition ; rdfs:range xsd:boolean ;
+  rdfs:comment "exped.comrte: 1 = commercial route; stdrte = 1 for 8000m standard route; primrte/primmem/primref/primid link to a primary expedition holding the data." .
+
+# ---------- Member properties ----------
+:memberExpedition a owl:ObjectProperty ; rdfs:domain :Member ; rdfs:range :Expedition ;
+  rdfs:comment "members.expid + members.myear reference exped.expid + exped.year (expid alone is not unique)." .
+:membid a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:string ;
+  rdfs:comment "members.membid: member number within the expedition (e.g. '01'); unique only together with expid and myear." .
+:fname a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:string ;
+  rdfs:comment "members.fname / lname: first and last name." .
+:sex a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:string ;
+  rdfs:comment "members.sex: 'M' or 'F'." .
+:calcage a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:decimal ;
+  rdfs:comment "members.calcage: calculated age (0 = unknown); preferred over members.age, which is often 0. yob = year of birth (TEXT)." .
+:citizen a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:string ;
+  rdfs:comment "members.citizen: citizenship; residence = place of residence; occupation = job." .
+:status a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:string ;
+  rdfs:comment "members.status: expedition role text, e.g. 'Leader', 'Deputy Leader', 'Climber', and hired roles." .
+:leader a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:boolean ;
+  rdfs:comment "members.leader: 1 = expedition leader; deputy = 1 deputy leader; bconly = 1 base camp only; nottobc = 1 did not reach base camp; support = 1 support staff; disabled = 1 disabled climber." .
+:hired a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:boolean ;
+  rdfs:comment "members.hired: 1 = hired by the expedition; sherpa = 1 Sherpa; tibetan = 1 Tibetan." .
+:msuccess a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:boolean ;
+  rdfs:comment "members.msuccess: 1 = this member reached the summit (main or sub-peak). Count summiters with SUM(msuccess). mclaimed / mdisputed = claimed / disputed; msolo = solo ascent; mtraverse, mski, mparapente, mspeed = traverse, ski, paraglide, speed ascent." .
+:mperhighpt a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:decimal ;
+  rdfs:comment "members.mperhighpt: personal highpoint in metres (0 = missing); mhighpt = 1 if member reached the expedition high point." .
+:msmtdate1 a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:string ;
+  rdfs:comment "members.msmtdate1..3: summit dates (text); msmttime1..3 summit times; mroute1..3 and mascent1..3 route and ascent number." .
+:mo2used a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:boolean ;
+  rdfs:comment "members.mo2used: 1 = member used oxygen; mo2none, mo2climb, mo2descent, mo2sleep, mo2medical give detail." .
+:death a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:boolean ;
+  rdfs:comment "members.death: 1 = member died. deathdate, deathtime, deathhgtm (metres, 0 = missing), deathnote; deathtype is the cause code (see :CauseType)." .
+:deathtype a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:integer ;
+  rdfs:comment "members.deathtype: cause-of-death code, see :CauseType; only meaningful when death = 1." .
+:injury a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:boolean ;
+  rdfs:comment "members.injury: 1 = injured. injurytype uses :CauseType codes; injuryhgtm = height (m); injurydate/injurytime." .
+:ams a owl:DatatypeProperty ; rdfs:domain :Member ; rdfs:range xsd:boolean ;
+  rdfs:comment "members.ams: 1 = acute mountain sickness suffered; weather = 1 weather-related incident." .
+
+# ---------- Season ----------
+:Season0 a :Season ; :code 0 ; rdfs:label "Unknown" .
+:Season1 a :Season ; :code 1 ; rdfs:label "Spring" .
+:Season2 a :Season ; :code 2 ; rdfs:label "Summer" .
+:Season3 a :Season ; :code 3 ; rdfs:label "Autumn" .
+:Season4 a :Season ; :code 4 ; rdfs:label "Winter" .
+
+# ---------- Host ----------
+:Host0 a :HostCountry ; :code 0 ; rdfs:label "Unknown" .
+:Host1 a :HostCountry ; :code 1 ; rdfs:label "Nepal" .
+:Host2 a :HostCountry ; :code 2 ; rdfs:label "China" .
+:Host3 a :HostCountry ; :code 3 ; rdfs:label "India" .
+
+:PHost0 a :PeakHost ; :code 0 ; rdfs:label "Unclassified" .
+:PHost1 a :PeakHost ; :code 1 ; rdfs:label "Nepal only" .
+:PHost2 a :PeakHost ; :code 2 ; rdfs:label "China only" .
+:PHost3 a :PeakHost ; :code 3 ; rdfs:label "India only" .
+:PHost4 a :PeakHost ; :code 4 ; rdfs:label "Nepal & China" .
+:PHost5 a :PeakHost ; :code 5 ; rdfs:label "Nepal & India" .
+:PHost6 a :PeakHost ; :code 6 ; rdfs:label "Nepal, China & India" .
+
+:PStatus0 a :ClimbStatus ; :code 0 ; rdfs:label "Unknown" .
+:PStatus1 a :ClimbStatus ; :code 1 ; rdfs:label "Unclimbed" .
+:PStatus2 a :ClimbStatus ; :code 2 ; rdfs:label "Climbed" .
+
+# ---------- Termination reasons ----------
+:Term0 a :TerminationReason ; :code 0 ; rdfs:label "Unknown" .
+:Term1 a :TerminationReason ; :code 1 ; rdfs:label "Success (main peak)" .
+:Term2 a :TerminationReason ; :code 2 ; rdfs:label "Success (subpeak, foresummit)" .
+:Term3 a :TerminationReason ; :code 3 ; rdfs:label "Success (claimed)" .
+:Term4 a :TerminationReason ; :code 4 ; rdfs:label "Bad weather (storms, high winds)" .
+:Term5 a :TerminationReason ; :code 5 ; rdfs:label "Bad conditions (deep snow, avalanching, falling ice, or rock)" .
+:Term6 a :TerminationReason ; :code 6 ; rdfs:label "Accident (death or serious injury)" .
+:Term7 a :TerminationReason ; :code 7 ; rdfs:label "Illness, AMS, exhaustion, or frostbite" .
+:Term8 a :TerminationReason ; :code 8 ; rdfs:label "Lack (or loss) of supplies, support or equipment" .
+:Term9 a :TerminationReason ; :code 9 ; rdfs:label "Lack of time" .
+:Term10 a :TerminationReason ; :code 10 ; rdfs:label "Route technically too difficult, lack of experience, strength, or motivation" .
+:Term11 a :TerminationReason ; :code 11 ; rdfs:label "Did not reach base camp" .
+:Term12 a :TerminationReason ; :code 12 ; rdfs:label "Did not attempt climb" .
+:Term13 a :TerminationReason ; :code 13 ; rdfs:label "Attempt rumored" .
+:Term14 a :TerminationReason ; :code 14 ; rdfs:label "Other" .
+
+# ---------- Death / injury cause ----------
+:Cause0 a :CauseType ; :code 0 ; rdfs:label "Unspecified" .
+:Cause1 a :CauseType ; :code 1 ; rdfs:label "AMS" .
+:Cause2 a :CauseType ; :code 2 ; rdfs:label "Exhaustion" .
+:Cause3 a :CauseType ; :code 3 ; rdfs:label "Exposure / frostbite" .
+:Cause4 a :CauseType ; :code 4 ; rdfs:label "Fall" .
+:Cause5 a :CauseType ; :code 5 ; rdfs:label "Crevasse" .
+:Cause6 a :CauseType ; :code 6 ; rdfs:label "Icefall collapse" .
+:Cause7 a :CauseType ; :code 7 ; rdfs:label "Avalanche" .
+:Cause8 a :CauseType ; :code 8 ; rdfs:label "Falling rock / ice" .
+:Cause9 a :CauseType ; :code 9 ; rdfs:label "Disappearance (unexplained)" .
+:Cause10 a :CauseType ; :code 10 ; rdfs:label "Illness (non-AMS)" .
+:Cause11 a :CauseType ; :code 11 ; rdfs:label "Other" .
+:Cause12 a :CauseType ; :code 12 ; rdfs:label "Unknown" .
+
+# ---------- Himal (peaks.himal) ----------
+:Himal0 a :Himal ; :code 0 ; rdfs:label "Unclassified" .
+:Himal1 a :Himal ; :code 1 ; rdfs:label "Annapurna" .
+:Himal2 a :Himal ; :code 2 ; rdfs:label "Api/Byas Risi/Guras" .
+:Himal3 a :Himal ; :code 3 ; rdfs:label "Damodar" .
+:Himal4 a :Himal ; :code 4 ; rdfs:label "Dhaulagiri" .
+:Himal5 a :Himal ; :code 5 ; rdfs:label "Ganesh/Shringi" .
+:Himal6 a :Himal ; :code 6 ; rdfs:label "Janak/Ohmi Kangri" .
+:Himal7 a :Himal ; :code 7 ; rdfs:label "Jongsang" .
+:Himal8 a :Himal ; :code 8 ; rdfs:label "Jugal" .
+:Himal9 a :Himal ; :code 9 ; rdfs:label "Kangchenjunga/Simhalila" .
+:Himal10 a :Himal ; :code 10 ; rdfs:label "Kanjiroba" .
+:Himal11 a :Himal ; :code 11 ; rdfs:label "Kanti/Palchung" .
+:Himal12 a :Himal ; :code 12 ; rdfs:label "Khumbu" .
+:Himal13 a :Himal ; :code 13 ; rdfs:label "Langtang" .
+:Himal14 a :Himal ; :code 14 ; rdfs:label "Makalu" .
+:Himal15 a :Himal ; :code 15 ; rdfs:label "Manaslu/Mansiri" .
+:Himal16 a :Himal ; :code 16 ; rdfs:label "Mukut/Mustang" .
+:Himal17 a :Himal ; :code 17 ; rdfs:label "Nalakankar/Chandi/Changla" .
+:Himal18 a :Himal ; :code 18 ; rdfs:label "Peri" .
+:Himal19 a :Himal ; :code 19 ; rdfs:label "Rolwaling" .
+:Himal20 a :Himal ; :code 20 ; rdfs:label "Saipal" .
+
+# ---------- Region (peaks.region) ----------
+:Region0 a :Region ; :code 0 ; rdfs:label "Unclassified" .
+:Region1 a :Region ; :code 1 ; rdfs:label "Kangchenjunga-Janak" .
+:Region2 a :Region ; :code 2 ; rdfs:label "Khumbu-Rolwaling-Makalu" .
+:Region3 a :Region ; :code 3 ; rdfs:label "Langtang-Jugal" .
+:Region4 a :Region ; :code 4 ; rdfs:label "Manaslu-Ganesh" .
+:Region5 a :Region ; :code 5 ; rdfs:label "Annapurna-Damodar-Peri" .
+:Region6 a :Region ; :code 6 ; rdfs:label "Dhaulagiri-Mukut" .
+:Region7 a :Region ; :code 7 ; rdfs:label "Kanjiroba-Far West" .
